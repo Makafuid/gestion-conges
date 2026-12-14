@@ -16,6 +16,10 @@ class Settings(BaseSettings):
     algorithm: str = "HS256"
     access_token_expire_minutes: int = 60
 
+    # Première année suivie par l'application : pas de report avant celle-ci,
+    # car on ne connaît pas les congés pris auparavant (hypothèse du README).
+    annee_demarrage: int = 2026
+
     model_config = SettingsConfigDict(env_file=".env", env_prefix="CONGES_")
 
 
