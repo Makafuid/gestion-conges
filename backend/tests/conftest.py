@@ -61,17 +61,26 @@ def fabrique(db, service):
 def client(db):
     """Client HTTP de test branché sur la base jetable des tests.
 
-    On n'utilise pas `with TestClient(...)` : le démarrage de l'application
-    (qui crée la vraie base conges.db) ne doit pas s'exécuter pendant les tests.
+    - On n'utilise pas `with TestClient(...)` : le démarrage de l'application
+      (qui crée la vraie base conges.db) ne doit pas s'exécuter pendant les tests.
+    - Les tests partagent une seule session. À chaque requête on la "rafraîchit"
+      (expire_all) pour imiter la vraie application, où chaque requête ouvre une
+      session neuve qui relit tout depuis la base.
+    - La date du jour est fixée au lundi 1er juin 2026.
     """
+    from datetime import date
+
     from fastapi.testclient import TestClient
 
     from app.database import get_db
+    from app.dependances import date_du_jour
     from app.main import app
 
     def get_db_de_test():
+        db.expire_all()
         yield db
 
     app.dependency_overrides[get_db] = get_db_de_test
+    app.dependency_overrides[date_du_jour] = lambda: date(2026, 6, 1)
     yield TestClient(app)
     app.dependency_overrides.clear()

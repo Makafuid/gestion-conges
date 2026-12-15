@@ -8,7 +8,7 @@ from fastapi.responses import JSONResponse
 import app.models  # noqa: F401  (enregistre les tables dans Base.metadata)
 from app.config import settings
 from app.database import Base, SessionLocal, engine
-from app.routers import auth
+from app.routers import auth, demandes, service, soldes, validations
 from app.seed import peupler
 from app.services.erreurs import AccesRefuse, RegleMetierError
 
@@ -55,5 +55,9 @@ def sante():
     """Vérifie que l'API répond (utile pour le script de lancement)."""
     return {"statut": "ok"}
 
-
+#app.include_router(auth.router)
 app.include_router(auth.router)
+app.include_router(soldes.router)
+app.include_router(demandes.router)
+app.include_router(validations.router)
+app.include_router(service.router)

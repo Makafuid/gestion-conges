@@ -88,6 +88,8 @@ class Interim(Base):
     designe_par_id: Mapped[int] = mapped_column(ForeignKey("utilisateurs.id"))
     date_debut: Mapped[date] = mapped_column(Date)
     date_fin: Mapped[date] = mapped_column(Date)
+    interimaire: Mapped[Utilisateur] = relationship(foreign_keys=[interimaire_id])
+    designe_par: Mapped[Utilisateur] = relationship(foreign_keys=[designe_par_id])
 
 
 class DemandeConge(Base):

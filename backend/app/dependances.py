@@ -1,10 +1,12 @@
 """Dépendances FastAPI partagées par les routes."""
+from datetime import date
+
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.models import Utilisateur
+from app.models import DemandeConge, Utilisateur
 from app.security import lire_jeton
 
 # auto_error=False : on renvoie nous-mêmes un 401 (et non un 403) quand l'en-tête manque.
@@ -30,3 +32,16 @@ def utilisateur_courant(
     if utilisateur is None:  # compte supprimé depuis l'émission du jeton
         raise non_authentifie
     return utilisateur
+
+
+def date_du_jour() -> date:
+    """Date du jour. C'est une dépendance pour pouvoir la fixer dans les tests."""
+    return date.today()
+
+
+def demande_ou_404(demande_id: int, db: Session = Depends(get_db)) -> DemandeConge:
+    """Charge la demande désignée dans l'URL, ou répond 404."""
+    demande = db.get(DemandeConge, demande_id)
+    if demande is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Demande introuvable.")
+    return demande
