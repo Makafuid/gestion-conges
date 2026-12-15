@@ -1,5 +1,7 @@
-"""Fixtures partagées par les tests : base jetable et fabrique d'utilisateurs."""
+"""Fixtures partagées par les tests : base jetable, fabrique d'utilisateurs et client HTTP."""
 import itertools
+import tempfile
+from pathlib import Path
 
 import pytest
 from sqlalchemy.orm import sessionmaker
@@ -9,14 +11,20 @@ from app.models import Role, Service, Utilisateur
 
 
 @pytest.fixture
-def db(tmp_path):
-    """Session sur une base SQLite vierge, créée dans un dossier temporaire."""
-    moteur = creer_moteur(f"sqlite:///{(tmp_path / 'test.db').as_posix()}")
-    Base.metadata.create_all(moteur)
-    session = sessionmaker(bind=moteur, autoflush=False, expire_on_commit=False)()
-    yield session
-    session.close()
-    moteur.dispose()  # libère le fichier (important sous Windows)
+def db():
+    """Session sur une base SQLite vierge, créée dans un dossier temporaire.
+
+    On utilise tempfile plutôt que la fixture tmp_path de pytest : celle-ci passe par
+    un dossier "pytest-of-<utilisateur>" qui peut devenir inaccessible sous Windows.
+    ignore_cleanup_errors : le fichier SQLite peut rester verrouillé un instant.
+    """
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as dossier:
+        moteur = creer_moteur(f"sqlite:///{(Path(dossier) / 'test.db').as_posix()}")
+        Base.metadata.create_all(moteur)
+        session = sessionmaker(bind=moteur, autoflush=False, expire_on_commit=False)()
+        yield session
+        session.close()
+        moteur.dispose()  # libère le fichier (important sous Windows)
 
 
 @pytest.fixture
@@ -47,3 +55,23 @@ def fabrique(db, service):
         return utilisateur
 
     return _fabriquer
+
+
+@pytest.fixture
+def client(db):
+    """Client HTTP de test branché sur la base jetable des tests.
+
+    On n'utilise pas `with TestClient(...)` : le démarrage de l'application
+    (qui crée la vraie base conges.db) ne doit pas s'exécuter pendant les tests.
+    """
+    from fastapi.testclient import TestClient
+
+    from app.database import get_db
+    from app.main import app
+
+    def get_db_de_test():
+        yield db
+
+    app.dependency_overrides[get_db] = get_db_de_test
+    yield TestClient(app)
+    app.dependency_overrides.clear()
