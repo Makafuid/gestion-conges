@@ -11,3 +11,7 @@ class RegleMetierError(Exception):
 
 class SoldeInsuffisant(RegleMetierError):
     """Le solde disponible ne couvre pas la demande."""
+
+
+class AccesRefuse(RegleMetierError):
+    """L'utilisateur n'a pas le droit d'effectuer cette action (la route répondra 403)."""

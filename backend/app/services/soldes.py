@@ -183,3 +183,11 @@ def verifier_solde_suffisant(
                 f"Plafond de permission exceptionnelle dépassé pour {annee} : "
                 f"{formater_jours(PLAFOND_PERMISSION)} jours maximum par an."
             )
+
+
+def demi_journees_decomptees(demande: DemandeConge) -> int:
+    """Demi-journées effectivement décomptées pour la demande, sur toute sa durée.
+
+    Tient compte d'une interruption : seuls les jours avant le retour anticipé comptent.
+    """
+    return _demi_journees_dans(demande, date.min, date.max)
