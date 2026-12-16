@@ -1,11 +1,13 @@
 """Tests de la sécurité : hachage, jetons JWT, connexion et accès protégé."""
-from datetime import datetime, timedelta, timezone
+#from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 
 import jwt
 import pytest
 
 from app.config import settings
-from app.models import Role
+#from app.models import Role
+from app.models import Interim, Role
 from app.security import hacher_mot_de_passe, verifier_mot_de_passe
 
 MOT_DE_PASSE = "Secret-de-test-1"
@@ -118,3 +120,44 @@ def test_route_de_sante(client):
     reponse = client.get("/sante")
     assert reponse.status_code == 200
     assert reponse.json() == {"statut": "ok"}
+
+
+
+# --- Indicateur d'intérim ----------------------------------------------------
+
+def test_le_profil_signale_un_interim_en_cours(client, db, utilisateur, fabrique):
+    """Le frontend s'appuie sur ce champ pour afficher les menus de validation."""
+    chef = fabrique(Role.CHEF_SERVICE)
+    jeton = se_connecter(client).json()["access_token"]
+    assert client.get("/auth/moi", headers=entete(jeton)).json()["interim_actif"] is False
+
+    # Intérim du 1er au 5 juin : la date du jour des tests (1er juin) est incluse.
+    db.add(
+        Interim(
+            service_id=chef.service_id,
+            interimaire_id=utilisateur.id,
+            designe_par_id=chef.id,
+            date_debut=date(2026, 6, 1),
+            date_fin=date(2026, 6, 5),
+        )
+    )
+    db.flush()
+    assert client.get("/auth/moi", headers=entete(jeton)).json()["interim_actif"] is True
+    # La réponse de connexion porte la même information.
+    assert se_connecter(client).json()["utilisateur"]["interim_actif"] is True
+
+
+def test_un_interim_termine_n_est_plus_actif(client, db, utilisateur, fabrique):
+    chef = fabrique(Role.CHEF_SERVICE)
+    db.add(
+        Interim(
+            service_id=chef.service_id,
+            interimaire_id=utilisateur.id,
+            designe_par_id=chef.id,
+            date_debut=date(2026, 5, 4),
+            date_fin=date(2026, 5, 8),
+        )
+    )
+    db.flush()
+    jeton = se_connecter(client).json()["access_token"]
+    assert client.get("/auth/moi", headers=entete(jeton)).json()["interim_actif"] is False

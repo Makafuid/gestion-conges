@@ -1,0 +1,81 @@
+@import "tailwindcss";
+
+/* Palette togolaise : vert, jaune, rouge et blanc (couleurs du drapeau), complétée de
+   neutres pour le texte et les fonds. Les noms servent directement dans les classes :
+   bg-vert, text-rouge, border-ligne... Les couples texte/fond ont été choisis pour un
+   contraste suffisant (le jaune n'est jamais utilisé comme couleur de texte). */
+@theme {
+  --color-vert: #006a4e;
+  --color-vert-fonce: #004d39;
+  --color-vert-profond: #00382a;
+  --color-vert-clair: #e6f2ee;
+
+  --color-jaune: #ffce00;
+  --color-jaune-clair: #fff6cc;
+  --color-jaune-texte: #6b4f00;
+
+  --color-rouge: #d21034;
+  --color-rouge-fonce: #a30d29;
+  --color-rouge-clair: #fdebee;
+
+  /* L'orange n'est pas dans le drapeau : il sert uniquement au statut « En attente RH ». */
+  --color-orange: #d97706;
+  --color-orange-clair: #fff0dc;
+  --color-orange-texte: #8a4b00;
+
+  --color-gris-clair: #eceff0;
+  --color-gris-texte: #46514d;
+  --color-gris-fonce: #3a4441;
+
+  --color-encre: #1c2b27;
+  --color-encre-douce: #5b6b66;
+  --color-ligne: #d9e1de;
+  --color-fond: #f4f7f6;
+
+  --font-sans: ui-sans-serif, system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+  }
+
+  body {
+    background-color: var(--color-fond);
+    color: var(--color-encre);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Anneau de focus visible partout au clavier. */
+  :focus-visible {
+    outline: 2px solid var(--color-vert);
+    outline-offset: 2px;
+  }
+}
+
+/* Briques de style réutilisées par tous les écrans. */
+@layer components {
+  .carte {
+    @apply rounded-xl border border-ligne bg-white shadow-sm;
+  }
+
+  .etiquette {
+    @apply mb-1.5 block text-sm font-medium text-encre;
+  }
+
+  .champ {
+    @apply block w-full rounded-lg border border-ligne bg-white px-3.5 py-2.5 text-sm text-encre placeholder:text-encre-douce/70 focus:border-vert focus:outline-none focus:ring-2 focus:ring-vert/25;
+  }
+
+  .btn-primaire {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg bg-vert px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-vert-fonce disabled:cursor-not-allowed disabled:opacity-60;
+  }
+
+  .btn-secondaire {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg border border-ligne bg-white px-4 py-2.5 text-sm font-semibold text-encre transition-colors hover:bg-fond disabled:cursor-not-allowed disabled:opacity-60;
+  }
+
+  .btn-danger {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg bg-rouge px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-rouge-fonce disabled:cursor-not-allowed disabled:opacity-60;
+  }
+}

@@ -25,6 +25,9 @@ class UtilisateurSortie(BaseModel):
     nom_complet: str
     role: Role
     service: ServiceSortie
+    # Vrai si l'utilisateur est l'intérimaire de son service aujourd'hui : il peut
+    # alors valider les demandes et consulter le planning (calculé par la route).
+    interim_actif: bool = False
 
 
 class ConnexionSortie(BaseModel):
