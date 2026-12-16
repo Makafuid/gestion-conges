@@ -1,5 +1,15 @@
 /** Client HTTP de l'API : jeton, en-têtes, erreurs lisibles et session expirée. */
-import type { ConnexionReponse, Utilisateur } from "@/lib/types";
+import type {
+  ConnexionReponse,
+  Demande,
+  Duree,
+  Interim,
+  Periode,
+  Solde,
+  TypeConge,
+  Utilisateur,
+  UtilisateurResume,
+} from "@/lib/types";
 
 export const URL_API = (process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8000").replace(
   /\/$/,
@@ -8,7 +18,6 @@ export const URL_API = (process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:800
 
 const CLE_JETON = "conges.jeton";
 
-/** Erreur renvoyée par l'API, avec un message déjà lisible par l'utilisateur. */
 export class ErreurApi extends Error {
   readonly statut: number;
 
@@ -19,11 +28,13 @@ export class ErreurApi extends Error {
   }
 }
 
-// --- Jeton d'accès -----------------------------------------------------------
-// Stocké dans localStorage : il survit au rechargement de la page. Les accès sont
-// protégés par try/catch car le stockage peut être indisponible (navigation privée).
+/** Message lisible pour n'importe quelle erreur attrapée dans un composant. */
+export function messageErreur(erreur: unknown): string {
+  return erreur instanceof ErreurApi ? erreur.message : "Une erreur inattendue est survenue.";
+}
 
 export function lireJeton(): string | null {
+  if (typeof window === "undefined") return null;
   try {
     return window.localStorage.getItem(CLE_JETON);
   } catch {
@@ -32,6 +43,7 @@ export function lireJeton(): string | null {
 }
 
 export function enregistrerJeton(jeton: string | null): void {
+  if (typeof window === "undefined") return;
   try {
     if (jeton) {
       window.localStorage.setItem(CLE_JETON, jeton);
@@ -39,13 +51,9 @@ export function enregistrerJeton(jeton: string | null): void {
       window.localStorage.removeItem(CLE_JETON);
     }
   } catch {
-    // Stockage indisponible : la session ne survivra pas au rechargement, sans plus.
+    // Une navigation privée peut bloquer le stockage local.
   }
 }
-
-// --- Session expirée ---------------------------------------------------------
-// Quand l'API répond 401 à une requête authentifiée, on prévient le fournisseur
-// d'authentification, qui efface l'utilisateur et renvoie vers la connexion.
 
 let surSessionExpiree: (() => void) | null = null;
 
@@ -53,18 +61,13 @@ export function definirSurSessionExpiree(fonction: (() => void) | null): void {
   surSessionExpiree = fonction;
 }
 
-// --- Requêtes ----------------------------------------------------------------
-
 interface Options {
   methode?: "GET" | "POST";
   corps?: unknown;
   parametres?: Record<string, string | number | undefined>;
-  /** Faux uniquement pour la connexion, qui n'a pas encore de jeton. */
   authentifie?: boolean;
 }
 
-/** Les erreurs de règle de gestion arrivent en {"detail": "message"} ; les erreurs de
- *  format de FastAPI arrivent en {"detail": [...]} : on les ramène à un texte français. */
 function extraireMessage(corps: unknown, statut: number): string {
   if (corps && typeof corps === "object" && "detail" in corps) {
     const detail = (corps as { detail: unknown }).detail;
@@ -121,7 +124,15 @@ export async function appelerApi<T>(chemin: string, options: Options = {}): Prom
   return donnees as T;
 }
 
-/** Fonctions typées, une par route utilisée par l'interface. */
+export interface DonneesDemande {
+  type: TypeConge;
+  date_debut: string;
+  periode_debut: Periode;
+  date_fin: string;
+  periode_fin: Periode;
+  motif: string | null;
+}
+
 export const api = {
   connexion: (email: string, motDePasse: string) =>
     appelerApi<ConnexionReponse>("/auth/connexion", {
@@ -131,4 +142,50 @@ export const api = {
     }),
 
   moi: () => appelerApi<Utilisateur>("/auth/moi"),
+
+  solde: () => appelerApi<Solde>("/solde"),
+
+  mesDemandes: () => appelerApi<Demande[]>("/demandes/mes"),
+
+  duree: (p: {
+    date_debut: string;
+    date_fin: string;
+    periode_debut: Periode;
+    periode_fin: Periode;
+  }) => appelerApi<Duree>("/demandes/duree", { parametres: { ...p } }),
+
+  creerDemande: (donnees: DonneesDemande) =>
+    appelerApi<Demande>("/demandes", { methode: "POST", corps: donnees }),
+
+  annuler: (id: number) =>
+    appelerApi<Demande>(`/demandes/${id}/annuler`, { methode: "POST" }),
+
+  decider: (id: number, approuver: boolean, commentaire: string | null) =>
+    appelerApi<Demande>(`/demandes/${id}/decision`, {
+      methode: "POST",
+      corps: { approuver, commentaire },
+    }),
+
+  interrompre: (id: number, dateRetour: string, commentaire: string | null) =>
+    appelerApi<Demande>(`/demandes/${id}/interruption`, {
+      methode: "POST",
+      corps: { date_retour: dateRetour, commentaire },
+    }),
+
+  validations: () => appelerApi<Demande[]>("/validations"),
+
+  planning: (debut: string, fin: string) =>
+    appelerApi<Demande[]>("/planning", { parametres: { debut, fin } }),
+
+  congesEnCours: () => appelerApi<Demande[]>("/rh/conges-en-cours"),
+
+  agentsDuService: () => appelerApi<UtilisateurResume[]>("/service/agents"),
+
+  interims: () => appelerApi<Interim[]>("/service/interims"),
+
+  designerInterim: (interimaireId: number, dateDebut: string, dateFin: string) =>
+    appelerApi<Interim>("/service/interims", {
+      methode: "POST",
+      corps: { interimaire_id: interimaireId, date_debut: dateDebut, date_fin: dateFin },
+    }),
 };
