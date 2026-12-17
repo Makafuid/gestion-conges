@@ -5,6 +5,7 @@ const configuration: NextConfig = {
   // ressources de développement se chargent quelle que soit l'adresse saisie.
   allowedDevOrigins: ["127.0.0.1", "localhost"],
   poweredByHeader: false,
+  devIndicators: false,
 };
 
 export default configuration;

@@ -11,7 +11,13 @@ import type { Demande } from "@/lib/types";
 import { useRequete } from "@/lib/use-requete";
 
 /** Décision sur une demande : approbation, ou refus avec motif obligatoire. */
-function FormulaireDecision({ demande, surDecision }: { demande: Demande; surDecision: () => void }) {
+function FormulaireDecision({
+  demande,
+  surDecision,
+}: {
+  demande: Demande;
+  surDecision: (demandeTraitee: Demande) => void;
+}) {
   const [commentaire, setCommentaire] = useState("");
   const [envoi, setEnvoi] = useState<"approuver" | "refuser" | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
@@ -31,8 +37,8 @@ function FormulaireDecision({ demande, surDecision }: { demande: Demande; surDec
     setErreur(null);
     setEnvoi(approuver ? "approuver" : "refuser");
     try {
-      await api.decider(demande.id, approuver, commentaire.trim() || null);
-      surDecision();
+      const demandeTraitee = await api.decider(demande.id, approuver, commentaire.trim() || null);
+      surDecision(demandeTraitee);
     } catch (e) {
       setErreur(messageErreur(e));
       setEnvoi(null);
@@ -75,12 +81,13 @@ export default function PageValidations() {
   const { utilisateur } = useAuth();
   const { donnees, erreur, chargement, recharger } = useRequete(api.validations);
   const [idSelection, setIdSelection] = useState<number | null>(null);
+  const [decisionSelectionnee, setDecisionSelectionnee] = useState<Demande | null>(null);
   const [message, setMessage] = useState<string | null>(null);
 
-  const selection = donnees?.find((d) => d.id === idSelection) ?? null;
+  const selection = decisionSelectionnee ?? donnees?.find((d) => d.id === idSelection) ?? null;
   const description =
     utilisateur?.role === "gestionnaire_rh"
-      ? "Demandes validées par les chefs de service, en attente de votre accord final."
+      ? "Demandes en attente de votre décision finale, y compris celles transmises directement à la RH."
       : "Demandes des agents de votre service, en attente de votre validation.";
 
   return (
@@ -101,21 +108,27 @@ export default function PageValidations() {
           libelleAction="Examiner"
           onSelect={(d) => {
             setMessage(null);
+            setDecisionSelectionnee(null);
             setIdSelection(d.id);
           }}
         />
       )}
 
       {selection && (
-        <DetailDemande demande={selection} onFermer={() => setIdSelection(null)}>
-          <FormulaireDecision
-            demande={selection}
-            surDecision={() => {
-              setIdSelection(null);
-              setMessage("Décision enregistrée.");
-              recharger();
-            }}
-          />
+        <DetailDemande demande={selection} onFermer={() => {
+          setIdSelection(null);
+          setDecisionSelectionnee(null);
+        }}>
+          {(selection.statut === "en_attente_chef" || selection.statut === "en_attente_rh") && (
+            <FormulaireDecision
+              demande={selection}
+              surDecision={(demandeTraitee) => {
+                setDecisionSelectionnee(demandeTraitee);
+                setMessage("Décision enregistrée. Son motif et son historique sont affichés dans le détail.");
+                recharger();
+              }}
+            />
+          )}
         </DetailDemande>
       )}
     </>

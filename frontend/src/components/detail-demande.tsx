@@ -54,6 +54,9 @@ export function DetailDemande({
     utilisateur?.id === demande.demandeur.id &&
     STATUTS_ANNULABLES.includes(demande.statut) &&
     demande.date_debut > aujourdhui;
+  const refus = [...demande.historique].reverse().find((ligne) =>
+    ligne.action === "refusee_chef" || ligne.action === "refusee_rh",
+  );
 
   async function annuler() {
     setErreur(null);
@@ -96,6 +99,18 @@ export function DetailDemande({
           </Champ>
         )}
       </dl>
+
+      {refus && (
+        <section aria-labelledby="motif-refus" className="mt-6 rounded-lg border border-rouge/30 bg-rouge-clair p-4">
+          <h3 id="motif-refus" className="font-semibold text-rouge-fonce">
+            Motif du refus
+          </h3>
+          <p className="mt-1 text-sm text-encre">{refus.commentaire}</p>
+          <p className="mt-2 text-xs text-encre-douce">
+            {libelleAction(refus.action)} par {refus.acteur.nom_complet} · {formaterDateHeure(refus.date_action)}
+          </p>
+        </section>
+      )}
 
       <h3 className="mb-3 mt-7 text-sm font-semibold">Historique</h3>
       <ol className="space-y-4 border-l-2 border-ligne pl-5">
