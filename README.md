@@ -365,6 +365,88 @@ gestion-conges/
     └── package.json        # Scripts et dépendances JavaScript
 ```
 
+### Fichiers à connaître et rôle de chacun
+
+#### Lancement et configuration
+
+| Fichier | Rôle |
+| --- | --- |
+| `run.py` | Point de départ de l’application. `main()` lit les options, prépare l’environnement, démarre l’API et l’interface et les arrête ensemble avec Ctrl+C. `preparer_backend()` crée l’environnement virtuel Python et installe les dépendances si nécessaire ; `preparer_frontend()` installe celles de npm ; l’option `--tests` lance pytest. |
+| `backend/requirements.txt` | Liste les bibliothèques Python installées par le lanceur. |
+| `frontend/package.json` | Liste les dépendances JavaScript et définit les scripts `dev`, `build`, `start` et `lint`. |
+| `frontend/package-lock.json` | Verrouille les versions des dépendances JavaScript pour rendre les installations reproductibles. |
+| `.gitignore` | Évite notamment d’ajouter à Git la base locale, les environnements virtuels, les dépendances installées et les fichiers secrets. |
+
+#### Comptes de test et connexion
+
+| Fichier | Rôle |
+| --- | --- |
+| `backend/app/seed.py` | Crée les vrais comptes dans la base. `COMPTES` contient leurs adresses, noms, rôles et services ; `MOT_DE_PASSE_TEST` définit leur mot de passe commun ; `peupler()` les insère si la base ne contient encore aucun utilisateur. |
+| `frontend/src/components/formulaire-connexion.tsx` | Affiche le formulaire et les raccourcis visibles vers les comptes de démonstration. `COMPTES_DEMO` contient les **cinq** boutons affichés ; `MOT_DE_PASSE_DEMO` est le mot de passe prérempli ; `utiliserCompte()` remplit les champs au clic sur **Utiliser** ; `AFFICHER_COMPTES_DEMO` décide si le panneau apparaît. `soumettre()` envoie le formulaire et affiche les erreurs. |
+| `frontend/src/app/connexion/page.tsx` | Page `/connexion`, qui affiche le composant `FormulaireConnexion`. |
+| `frontend/src/lib/auth.tsx` | Gère la session dans l’interface : connexion, restauration du profil après rechargement et déconnexion. |
+| `backend/app/routers/auth.py` | Routes `/auth/connexion` et `/auth/moi` ; vérifie les identifiants et renvoie le profil sans révéler le hash du mot de passe. |
+| `backend/app/security.py` | Fonctions de hachage des mots de passe avec Argon2 et de création/vérification des jetons JWT. |
+
+**Pourquoi deux listes de comptes ?** `seed.py` crée neuf comptes dans la base. Le formulaire de connexion n’en affiche que cinq en raccourci ; les autres, dont `rh2@conges.tg`, restent utilisables en saisissant leur adresse et le mot de passe. Pour ajouter un compte de démonstration, modifier `COMPTES` dans `seed.py`. Pour lui ajouter également un bouton sur l’écran de connexion, ajouter son libellé et son adresse à `COMPTES_DEMO` dans `formulaire-connexion.tsx`. Le seeding ne recrée pas les comptes manquants si la base contient déjà au moins un utilisateur.
+
+Pour masquer le panneau des comptes dans le frontend, définir `NEXT_PUBLIC_COMPTES_DEMO=false` dans l’environnement avant de démarrer ou compiler Next.js. Les raccourcis sont prévus pour une démonstration locale ; le mot de passe commun ne doit pas être utilisé dans une application exposée.
+
+#### Backend : données, règles et accès
+
+| Fichier ou dossier | Rôle |
+| --- | --- |
+| `backend/app/main.py` | Construit l’API FastAPI, crée les tables au démarrage, lance le seeding si activé, traduit les erreurs métier en réponses HTTP et enregistre les routeurs. |
+| `backend/app/config.py` | Déclare les réglages par défaut, lus depuis les variables `CONGES_` ou `backend/.env`. |
+| `backend/app/database.py` | Crée le moteur SQLite et les sessions SQLAlchemy, active les clés étrangères et configure les transactions. |
+| `backend/app/models.py` | Décrit les tables utilisateurs, services, demandes, historique et intérims, ainsi que les rôles, statuts et relations. |
+| `backend/app/dependances.py` | Vérifie le jeton de session, retrouve l’utilisateur courant et charge les demandes. |
+| `backend/app/schemas/` | Valide les données reçues et les réponses de l’API. `demandes.py` décrit notamment demandes, décisions, historique et solde ; `auth.py` décrit connexion et profil ; `interim.py` décrit les intérims. |
+| `backend/app/routers/auth.py` | Routes de connexion et de profil. |
+| `backend/app/routers/demandes.py` | Dépôt, calcul de durée, liste personnelle, détail, annulation, décision et interruption. |
+| `backend/app/routers/soldes.py` | Renvoie le solde recalculé de la personne connectée. |
+| `backend/app/routers/validations.py` | Expose les demandes à traiter, le planning et les congés en cours. |
+| `backend/app/routers/service.py` | Liste les agents du service et permet au chef de consulter ou désigner un intérimaire. |
+| `backend/app/services/demandes.py` | Vérifie durée, préavis, chevauchements et solde avant d’enregistrer une demande. |
+| `backend/app/services/decisions.py` | Applique les droits, le circuit d’approbation, les refus motivés, la limite d’absences, l’annulation, l’interruption et l’intérim. |
+| `backend/app/services/soldes.py` | Calcule dotation, report, consommations, demandes en attente et plafond des permissions exceptionnelles. |
+| `backend/app/services/calendrier.py` | Calcule jours ouvrés, demi-journées et préavis. |
+| `backend/app/services/consultation.py` | Détermine qui peut consulter quelles demandes, files de validation et périodes de planning. |
+
+#### Frontend : pages et éléments d’interface
+
+| Fichier ou dossier | Rôle |
+| --- | --- |
+| `frontend/src/app/page.tsx` | Page de bienvenue à l’adresse `/`, avec le lien vers la connexion. |
+| `frontend/src/app/connexion/page.tsx` | Page d’accès au formulaire de connexion. |
+| `frontend/src/app/(application)/layout.tsx` | Protège les pages de l’application et redirige vers la connexion si la personne n’est pas connectée. |
+| `frontend/src/app/(application)/tableau-de-bord/page.tsx` | Route du tableau de bord ; son contenu principal est dans `components/tableau-de-bord.tsx`. |
+| `frontend/src/app/(application)/nouvelle-demande/page.tsx` | Formulaire de congé annuel ou de permission exceptionnelle, aperçu de durée et confirmation de dépôt. |
+| `frontend/src/app/(application)/mes-demandes/page.tsx` | Liste et filtre les demandes personnelles, puis ouvre leur détail et historique. |
+| `frontend/src/app/(application)/validations/page.tsx` | Liste les demandes à traiter et propose approbation ou refus avec motif obligatoire. |
+| `frontend/src/app/(application)/planning/page.tsx` | Affiche la grille mensuelle et les absences accessibles selon le rôle. |
+| `frontend/src/app/(application)/interim/page.tsx` | Permet au chef de choisir un agent et les dates de remplacement. |
+| `frontend/src/app/(application)/conges-en-cours/page.tsx` | Permet à la RH de consulter les congés du jour et de saisir un retour anticipé. |
+| `frontend/src/components/detail-demande.tsx` | Affiche les dates, le statut, l’historique, le motif d’un refus et, si autorisé, l’action d’annulation. |
+| `frontend/src/components/table-demandes.tsx` | Tableau partagé par les validations, le planning et les listes personnelles. |
+| `frontend/src/components/coque-application.tsx` | Menu latéral et mobile, identité, rôle et déconnexion. |
+| `frontend/src/lib/navigation.ts` | Définit les rubriques du menu visibles par rôle ; l’API vérifie aussi les droits côté serveur. |
+| `frontend/src/lib/api.ts` | Centralise les appels HTTP, le jeton de session et les erreurs de l’API. |
+| `frontend/src/lib/format.ts` | Formate les dates, durées, statuts et actions de l’historique. |
+| `frontend/src/lib/types.ts` | Décrit les données échangées avec l’API en TypeScript. |
+| `frontend/src/app/globals.css` | Définit la palette de couleurs et les styles communs. |
+
+#### Tests automatisés
+
+| Fichier | Vérifications principales |
+| --- | --- |
+| `backend/tests/test_calendrier.py` | Jours ouvrés, week-ends, demi-journées et préavis. |
+| `backend/tests/test_soldes.py` | Dotation, report, consommations, interruption et plafonds. |
+| `backend/tests/test_demandes.py` | Dépôt, chevauchement, périodes et solde suffisant. |
+| `backend/tests/test_decisions.py` | Circuit, droits, refus, intérim, limite d’effectif, annulation et interruption. |
+| `backend/tests/test_auth.py` | Hachage des mots de passe et jetons d’authentification. |
+| `backend/tests/test_api.py` | Parcours HTTP et droits d’accès aux routes. |
+
 - **Interface :** Next.js App Router, React et TypeScript ; les styles utilisent Tailwind CSS.
 - **API :** FastAPI avec schémas Pydantic et services métier séparés des routes.
 - **Données :** SQLAlchemy et SQLite, pour lancer localement l’application sans installer de serveur de base de données séparé.
